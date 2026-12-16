@@ -26,7 +26,9 @@ export interface PhoneVerifier {
   /** true のとき画面にデモ用キーパッドを出す（本番では false） */
   demo?: boolean;
   authToken?: string;
-  startCall(args: { to: string; appId: string; callToken: string; companyName: string }): Promise<{ callId: string }>;
+  publicBaseUrl?: string;
+  /** callbackUrl: 押された番号を送り返す先（basePath 込み）。createBizfill 経由では常に渡される */
+  startCall(args: { to: string; appId: string; callToken: string; companyName: string; callbackUrl?: string }): Promise<{ callId: string }>;
 }
 
 /** DM送付先（QRコードの ?dm=code に対応） */
@@ -144,7 +146,7 @@ export interface BizfillService {
 
 export function createBizfill(options?: BizfillOptions, env?: NodeJS.ProcessEnv): Bizfill;
 export function createServer(options?: BizfillOptions, env?: NodeJS.ProcessEnv): Server;
-export function createService(options: { providers: CompanyProvider[]; verifier: PhoneVerifier; prospects?: BizfillOptions['prospects']; store?: Store; provisioner?: Provisioner; plans?: Plan[]; onEvent?: BizfillOptions['onEvent']; limits?: Limits; now?: () => number }): BizfillService;
+export function createService(options: { providers: CompanyProvider[]; verifier: PhoneVerifier; prospects?: BizfillOptions['prospects']; store?: Store; provisioner?: Provisioner; plans?: Plan[]; onEvent?: BizfillOptions['onEvent']; limits?: Limits; now?: () => number; callbackUrl?: (appId: string, callToken: string) => string }): BizfillService;
 export function createMemoryStore(options?: { now?: () => number }): Store;
 export function createSimulatedProvisioner(options?: { steps?: { key: string; label: string }[]; stepMs?: number }): Provisioner;
 export const DEFAULT_STEPS: { key: string; label: string }[];

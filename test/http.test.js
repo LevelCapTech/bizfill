@@ -1,7 +1,8 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { createBizfill, createSimulatedProvisioner } from '../src/index.js';
+import crypto from 'node:crypto';
+import { createBizfill, createSimulatedProvisioner, createTwilioVerifier } from '../src/index.js';
 
 const ENV = { COMPANY_PROVIDERS: 'mock', PHONE_VERIFIER: 'mock' };
 const prospects = [{ code: 'SAKURA01', companyName: 'さくら食堂', corporateNumber: '9999000000011', phone: '0399990011' }];
@@ -69,5 +70,30 @@ test('basePath 配下にマウントし、それ以外は next() に回す（Exp
     assert.equal((await fetch(`${b}/apply/`)).status, 200);
     assert.equal((await fetch(`${b}/apply/api/config`)).status, 200);
     assert.equal((await fetch(`${b}/apply/compare`)).status, 404);
+  } finally { srv.close(); }
+});
+
+test('Twilio: basePath 配下でも Gather 先URLに basePath が入り、Webhook で確認が完了する', async () => {
+  const sent = [];
+  const fetchImpl = async (_url, init) => { sent.push(new URLSearchParams(init.body)); return new Response(JSON.stringify({ sid: 'CA1' }), { status: 201 }); };
+  const verifier = createTwilioVerifier({ accountSid: 'AC1', authToken: 'tok', from: '+815000000000', publicBaseUrl: 'https://apply.example.jp', fetchImpl });
+  const bf = createBizfill({ basePath: '/apply', verifier, prospects: [] }, { COMPANY_PROVIDERS: 'mock' });
+  const srv = await bf.listen(0);
+  const b = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    const q = await (await fetch(`${b}/apply/api/companies?q=${encodeURIComponent('花よし')}`)).json();
+    const app = await (await fetch(`${b}/apply/api/applications`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ candidateId: q.candidates[0].id }) })).json();
+    const calling = await (await fetch(`${b}/apply/api/applications/${app.id}/verification`, { method: 'POST' })).json();
+    assert.equal(calling.verification.status, 'calling');
+    const action = sent[0].get('Twiml').match(/action="([^"]+)"/)[1].replace(/&amp;/g, '&');
+    const actionUrl = new URL(action);
+    assert.equal(actionUrl.origin + actionUrl.pathname, 'https://apply.example.jp/apply/api/webhooks/twilio/gather');
+
+    const params = { CallSid: 'CA1', Digits: calling.verification.code };
+    const sig = crypto.createHmac('sha1', 'tok').update(action + Object.keys(params).sort().map((k) => k + params[k]).join('')).digest('base64');
+    const res = await fetch(`${b}${actionUrl.pathname}${actionUrl.search}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Twilio-Signature': sig }, body: new URLSearchParams(params) });
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /確認できました/);
+    assert.equal((await bf.service.get(app.id)).verification.status, 'verified');
   } finally { srv.close(); }
 });

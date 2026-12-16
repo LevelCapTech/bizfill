@@ -39,13 +39,29 @@ test('gBizINFO / Places のレスポンス変換', () => {
 
 test('複数APIの統合：法人番号で重複排除し、電話番号を補完。片方が失敗しても結果を返す', async () => {
   const a = { id: 'houjin', search: async () => [{ corporateNumber: '1', name: '株式会社A', address: '東京都千代田区1', postalCode: '1000001', phone: null, source: 'houjin' }] };
-  const b = { id: 'places', search: async () => [{ corporateNumber: '1', name: 'A', address: '東京都千代田区1', postalCode: '', phone: '03-0000-0000', source: 'places' }] };
+  // Places は法人番号を返さない（parsePlaces は corporateNumber: null）。名称＋住所で照合されること
+  const b = { id: 'places', search: async () => parsePlaces({ places: [{ id: 'p1', displayName: { text: 'A' }, formattedAddress: '日本、〒100-0001 東京都千代田区1-1', nationalPhoneNumber: '03-0000-0000' }] }) };
   const bad = { id: 'gbiz', search: async () => { throw new Error('down'); } };
   const r = await searchAll([a, b, bad], 'A');
   assert.equal(r.candidates.length, 1);
   assert.equal(r.candidates[0].phone, '0300000000');
   assert.deepEqual(r.candidates[0].sources, ['houjin', 'places']);
   assert.equal(r.errors[0].provider, 'gbiz');
+  assert.equal(r.candidates[0].corporateNumber, '1');
+});
+
+test('複数APIの統合：Places が先に来ても法人番号側と統合／法人番号が違えば別の会社', async () => {
+  const places = { id: 'places', search: async () => [{ corporateNumber: null, name: 'さくら食堂', address: '東京都墨田区吾妻橋9-9', postalCode: '', phone: '0399990011', source: 'places' }] };
+  const houjin = { id: 'houjin', search: async () => [
+    { corporateNumber: '11', name: '株式会社さくら食堂', address: '東京都墨田区吾妻橋9-9-9', postalCode: '1300001', phone: null, source: 'houjin' },
+    { corporateNumber: '22', name: 'さくら食堂株式会社', address: '東京都墨田区吾妻橋9-9-9', postalCode: '1300001', phone: null, source: 'houjin' },
+  ] };
+  const r = await searchAll([places, houjin], 'さくら食堂');
+  assert.equal(r.candidates.length, 2);
+  const merged = r.candidates.find((c) => c.corporateNumber === '11');
+  assert.equal(merged.phone, '0399990011');
+  assert.deepEqual(merged.sources, ['places', 'houjin']);
+  assert.equal(r.candidates.find((c) => c.corporateNumber === '22').phone, null);
 });
 
 test('Twilio 署名検証と TwiML', () => {

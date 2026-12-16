@@ -37,13 +37,15 @@ export function createTwilioVerifier({ accountSid, authToken, from, publicBaseUr
     label: '自動音声発信（Twilio）',
     demo: false,
     authToken,
+    publicBaseUrl,
+    /** basePath なしで使う場合の既定。createBizfill 経由では callbackUrl（basePath 込み）が渡される */
     gatherUrl(appId, callToken) {
       return `${publicBaseUrl.replace(/\/$/, '')}/api/webhooks/twilio/gather?app=${encodeURIComponent(appId)}&t=${encodeURIComponent(callToken)}`;
     },
-    async startCall({ to, appId, callToken, companyName }) {
+    async startCall({ to, appId, callToken, companyName, callbackUrl }) {
       const body = new URLSearchParams({
         To: to, From: from,
-        Twiml: buildGatherTwiml(this.gatherUrl(appId, callToken), companyName),
+        Twiml: buildGatherTwiml(callbackUrl || this.gatherUrl(appId, callToken), companyName),
         Timeout: '30', MachineDetection: 'Enable',
       });
       const res = await fetchImpl(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Calls.json`, {

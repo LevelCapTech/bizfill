@@ -25,10 +25,11 @@ export class HttpError extends Error {
  * @param {object} [o.provisioner] プロビジョニング
  * @param {Array} [o.plans] プラン
  * @param {Function} [o.onEvent] (type, application) => void
+ * @param {Function} [o.callbackUrl] (appId, callToken) => 電話サービスが押された番号を送り返すURL
  */
 export function createService({
   providers, verifier, prospects = [], store, provisioner, plans = DEFAULT_PLANS,
-  onEvent, limits = {}, now = () => Date.now(),
+  onEvent, limits = {}, now = () => Date.now(), callbackUrl,
 }) {
   if (!providers?.length) throw new Error('providers が空です');
   if (!verifier) throw new Error('verifier がありません');
@@ -145,7 +146,10 @@ export function createService({
     v.status = 'calling';
     await save(app);
     try {
-      await verifier.startCall({ to: toE164JP(app.phone), appId: app.id, callToken: v.callToken, companyName: app.company.name });
+      await verifier.startCall({
+        to: toE164JP(app.phone), appId: app.id, callToken: v.callToken, companyName: app.company.name,
+        callbackUrl: callbackUrl?.(app.id, v.callToken),
+      });
     } catch (e) {
       v.status = 'call_failed';
       await save(app);

@@ -17,7 +17,11 @@ const ID = '([0-9a-f-]{36})';
  */
 export function createBizfill(userOptions = {}, env = process.env) {
   const o = resolveOptions(userOptions, env);
-  const service = createService({
+  // Webhook の公開URL（basePath 込み）。発信時の Gather 先と署名検証で同じものを使う
+  const publicBase = (o.publicBaseUrl || o.verifier.publicBaseUrl || '').replace(/\/$/, '');
+  const WEBHOOK_PATH = '/api/webhooks/twilio/gather';
+  const callbackUrl = (appId, callToken) => `${publicBase}${o.basePath}${WEBHOOK_PATH}?app=${encodeURIComponent(appId)}&t=${encodeURIComponent(callToken)}`;
+  const service = createService({ callbackUrl,
     providers: o.providers, verifier: o.verifier, prospects: o.prospects, store: o.store,
     provisioner: o.provisioner, plans: o.plans, onEvent: o.onEvent, limits: o.limits, now: o.now,
   });
@@ -84,7 +88,7 @@ export function createBizfill(userOptions = {}, env = process.env) {
 
   async function handleTwilioGather(req, res, url, pathname) {
     const params = await readBody(req);
-    const fullUrl = `${o.publicBaseUrl.replace(/\/$/, '')}${o.basePath}${pathname}${url.search}`;
+    const fullUrl = `${publicBase}${o.basePath}${pathname}${url.search}`;
     if (!o.verifier.authToken || !validateTwilioSignature(o.verifier.authToken, fullUrl, params, req.headers['x-twilio-signature'])) {
       res.writeHead(403); return res.end();
     }
@@ -125,7 +129,7 @@ export function createBizfill(userOptions = {}, env = process.env) {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'");
     try {
-      if (req.method === 'POST' && pathname === '/api/webhooks/twilio/gather') return await handleTwilioGather(req, res, url, pathname);
+      if (req.method === 'POST' && pathname === WEBHOOK_PATH) return await handleTwilioGather(req, res, url, pathname);
       if (pathname.startsWith('/api/')) {
         for (const [method, re, fn] of routes) {
           const m = pathname.match(re);
