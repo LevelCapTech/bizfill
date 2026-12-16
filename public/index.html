@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>かんたんお申し込み</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">かんたんお申し込み</div>
+    <div id="verifyBadge" class="badge" hidden></div>
+  </header>
+
+  <nav class="progress" aria-label="お申し込みの進み具合">
+    <ol id="progress">
+      <li data-step="1">会社をさがす</li>
+      <li data-step="2">電話で確認</li>
+      <li data-step="3">入力</li>
+      <li data-step="4">確認</li>
+      <li data-step="5">利用開始</li>
+    </ol>
+    <p id="progressText" class="progress-text" aria-live="polite"></p>
+  </nav>
+
+  <main id="main" tabindex="-1">
+    <!-- 1. 会社名 -->
+    <section id="s-start" class="screen" hidden>
+      <div id="dmWelcome" class="card welcome" hidden>
+        <p class="lead"><strong id="dmName"></strong> さま</p>
+        <p>お手紙（DM）をご覧いただき、ありがとうございます。<br>このまま、3分ほどでお申し込みいただけます。</p>
+      </div>
+      <h1>会社名（お店の名前）を<br>入れてください</h1>
+      <form id="searchForm" class="stack">
+        <label for="q" class="label">会社名・お店の名前</label>
+        <input id="q" name="q" type="text" inputmode="text" autocomplete="organization" placeholder="例：さくら食堂" required minlength="2">
+        <p class="hint">「株式会社」などは無くてもかまいません。</p>
+        <button class="btn primary" type="submit">さがす</button>
+      </form>
+      <p id="searchError" class="error" role="alert" hidden></p>
+    </section>
+
+    <!-- 1b. 候補 -->
+    <section id="s-candidates" class="screen" hidden>
+      <h1>あてはまるものを<br>選んでください</h1>
+      <p class="hint" id="candidateHint"></p>
+      <ul id="candidateList" class="candidates"></ul>
+      <button class="btn secondary" type="button" data-go="start">この中にない（名前を入れなおす）</button>
+    </section>
+
+    <!-- 2. 電話確認の案内 -->
+    <section id="s-verify" class="screen" hidden>
+      <h1>お店の電話で<br>ご本人の確認をします</h1>
+      <div class="card">
+        <p class="muted-label">選んだ会社</p>
+        <p class="lead" id="vCompany"></p>
+        <p id="vAddress"></p>
+      </div>
+
+      <div id="vNeedPhone" class="stack" hidden>
+        <p>公開されている電話番号が見つかりませんでした。<br>お店の電話番号を入れてください。</p>
+        <label for="selfPhone" class="label">お店の電話番号</label>
+        <input id="selfPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="例：03-1234-5678">
+        <p class="note">この場合、電話の確認のあと、担当者が番号を確かめるため、少しお時間をいただきます。</p>
+        <button id="selfPhoneBtn" class="btn primary" type="button">この番号にする</button>
+      </div>
+
+      <div id="vGuide" hidden>
+        <ol class="howto">
+          <li><span class="num">1</span>下のボタンを押すと、<br><strong class="phone" id="vPhone"></strong><br>に<strong>自動音声の電話</strong>がかかります。</li>
+          <li><span class="num">2</span>この画面に<strong>4けたの番号</strong>が出ます。</li>
+          <li><span class="num">3</span>電話に出て、その番号を<strong>電話のボタン</strong>で押してください。</li>
+        </ol>
+        <p class="note">お店の電話のそばで、この画面を開いたままお使いください。通話料はかかりません。</p>
+        <button id="callBtn" class="btn primary" type="button">電話をかけてもらう</button>
+        <p class="hint" id="callsLeft"></p>
+      </div>
+
+      <div id="vCalling" hidden aria-live="polite">
+        <div class="status-box calling">
+          <p class="status-title"><span class="spinner" aria-hidden="true"></span>お電話しています</p>
+          <p>電話に出て、この番号を押してください</p>
+          <p class="code" id="vCode" aria-label="確認番号"></p>
+          <p class="hint">番号の有効時間：あと <span id="vTimer"></span></p>
+        </div>
+        <div id="demoPad" class="demo" hidden>
+          <p class="demo-title">デモ用：電話機のボタン（実際の電話はかかりません）</p>
+          <div class="keypad" id="keypad"></div>
+          <p class="pad-display" id="padDisplay" aria-live="polite"></p>
+        </div>
+        <button id="recallBtn" class="btn secondary" type="button">電話が来ない・もう一度かけてもらう</button>
+      </div>
+
+      <div id="vResult" hidden aria-live="assertive"></div>
+    </section>
+
+    <!-- 3. 入力（最小限） -->
+    <section id="s-details" class="screen" hidden>
+      <h1>あと少しです</h1>
+      <div class="card">
+        <p class="muted-label">お申し込みの会社 <span class="badge ok small">電話確認ずみ</span></p>
+        <p class="lead" id="dCompany"></p>
+        <p id="dAddress"></p>
+      </div>
+      <form id="detailsForm" class="stack">
+        <label for="contactName" class="label">ご担当者さまのお名前 <span class="req">必須</span></label>
+        <input id="contactName" type="text" autocomplete="name" placeholder="例：山田 太郎" required>
+        <label for="email" class="label">メールアドレス <span class="opt">なくてもOK</span></label>
+        <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="例：yamada@example.jp">
+        <p class="hint">メールが無い場合は、ご利用方法を郵送でお送りします。</p>
+        <fieldset>
+          <legend class="label">プラン</legend>
+          <div id="planList" class="plans"></div>
+        </fieldset>
+        <p id="detailsError" class="error" role="alert" hidden></p>
+        <button class="btn primary" type="submit">確認画面へ</button>
+      </form>
+    </section>
+
+    <!-- 4. 確認 -->
+    <section id="s-confirm" class="screen" hidden>
+      <h1>お申し込み内容の確認</h1>
+      <dl class="review" id="review"></dl>
+      <button class="btn link" type="button" data-go="details">内容をなおす</button>
+      <div id="lockBox" class="status-box ng" hidden>
+        <p class="status-title">まだお申し込みできません</p>
+        <p>お店の電話での確認が終わっていません。確認が終わると、お申し込みできるようになります。</p>
+        <button class="btn secondary" type="button" data-go="verify">電話で確認する</button>
+      </div>
+      <label class="check"><input id="agree" type="checkbox"> <span><a href="#terms" id="termsLink">利用規約</a>に同意します</span></label>
+      <div id="terms" class="terms" hidden>（サンプル）本サービスの利用規約がここに入ります。</div>
+      <p id="submitError" class="error" role="alert" hidden></p>
+      <button id="submitBtn" class="btn primary" type="button" disabled>この内容で申し込む</button>
+    </section>
+
+    <!-- 5. プロビジョニング -->
+    <section id="s-provision" class="screen" hidden>
+      <h1 id="pTitle">準備をしています</h1>
+      <p id="pLead">このままお待ちください。画面を閉じても準備は進みます。</p>
+      <ol id="pSteps" class="psteps" aria-live="polite"></ol>
+      <div id="pDone" class="status-box ok" hidden>
+        <p class="status-title">ご利用いただけます</p>
+        <p>お客さま番号：<strong id="pAccount"></strong></p>
+        <p id="pNext"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="help">
+    <p>わからないときは、お電話ください</p>
+    <a id="supportTel" class="btn tel" href="tel:0120000000">📞 <span id="supportPhone">0120-000-000</span></a>
+    <div id="attributions" class="attributions"></div>
+    <p class="small" id="compareLink" hidden><a href="compare">（担当者向け）方式の比較</a></p>
+  </footer>
+  <script src="app.js" type="module"></script>
+</body>
+</html>
