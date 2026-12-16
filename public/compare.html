@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>方式の比較（実装前の検討）</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="compare.css">
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <header class="topbar"><div class="brand">方式の比較（担当者向け）</div><a class="badge" href="./">申込画面へ</a></header>
+  <main class="wide">
+    <h1>実装前の検討：<br>所在地候補の取得方法と、店舗電話による本人確認</h1>
+    <p>DMのQRコードから来た年配の事業主が、<strong>最小限の入力</strong>で、<strong>なりすましを防ぎつつ</strong>申し込める組み合わせを選ぶための比較です。重視する観点の重みを変えると、総合点と順位が変わります。</p>
+
+    <section class="panel">
+      <h2>重視する観点（重み）</h2>
+      <div id="weights" class="weights"></div>
+      <p class="hint">点数は 1（弱い）〜 5（強い）の相対評価です。コストは「安いほど高得点」。</p>
+    </section>
+
+    <section>
+      <h2>A. 会社名から所在地の候補を取る方法</h2>
+      <div id="tableA" class="table-wrap"></div>
+      <div class="decision">
+        <h3>採用案</h3>
+        <ol>
+          <li><strong>DM送付リストとの照合を最優先</strong>：QRコードには推測困難なコードだけを載せ、会社名・所在地・店舗電話はサーバー側のリストから補完（URLに個人情報を載せない）。</li>
+          <li><strong>国税庁 法人番号Web-API</strong>（無料・公式）で法人の所在地候補を検索。</li>
+          <li><strong>Google Places API</strong>で、個人事業主の店舗と<strong>公開されている店舗電話</strong>を補完。</li>
+        </ol>
+        <p>本リポジトリでは <code>COMPANY_PROVIDERS=houjin,places</code> のように複数を同時に使い、法人番号・名称＋住所で重複を統合します。</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>B. 店舗電話を使った本人確認の方式</h2>
+      <div id="tableB" class="table-wrap"></div>
+      <div class="decision">
+        <h3>採用案</h3>
+        <ol>
+          <li><strong>自動音声で店舗電話に発信し、画面に出した4けたを電話機のボタンで押してもらう（逆OTP）</strong>。固定電話で使え、数字を聞き取って覚える必要がなく、留守番電話では完了しません。</li>
+          <li>発信先は<strong>利用者が入力した番号にしない</strong>。DM送付リスト、または公開情報の番号だけを「信頼できる番号」とします。</li>
+          <li>公開番号が無い場合は利用者入力の番号で電話確認したうえで、<strong>担当者の照合（折り返し）</strong>が終わるまで確定不可。</li>
+          <li>発信は1件あたり3回まで、番号の有効時間は10分、誤入力3回で停止。</li>
+        </ol>
+      </div>
+    </section>
+
+    <section>
+      <h2>本人確認の状態と、申込確定の条件</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>状態</th><th>画面の表示</th><th>申込確定</th></tr></thead>
+          <tbody>
+            <tr><td><code>need_phone</code></td><td>公開番号なし → 店舗電話の入力を依頼</td><td class="ng">不可</td></tr>
+            <tr><td><code>not_started</code></td><td>電話確認：まだ</td><td class="ng">不可</td></tr>
+            <tr><td><code>calling</code></td><td>お電話しています＋4けたの番号</td><td class="ng">不可</td></tr>
+            <tr><td><code>failed / expired / call_failed</code></td><td>やり直しの案内（残り回数）</td><td class="ng">不可</td></tr>
+            <tr><td><code>locked</code></td><td>確認を止めています → 電話窓口へ</td><td class="ng">不可</td></tr>
+            <tr><td><code>manual_review</code></td><td>担当者が確認しています</td><td class="ng">不可</td></tr>
+            <tr><td><code>verified</code></td><td>電話確認：済み ✓</td><td class="ok">可</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>確定の可否は<strong>サーバー側で判定</strong>します（<code>POST /api/applications/:id/submit</code> は <code>verified</code> 以外を 409 で拒否）。画面のボタン無効化は補助にすぎません。</p>
+    </section>
+
+    <section>
+      <h2>注意点</h2>
+      <ul>
+        <li>法人番号Web-API の利用には出典表示（国税庁が内容を保証するものではない旨）が必要です。アプリケーションIDの発行には時間がかかるため、早めに申請してください。</li>
+        <li>gBizINFO API・Google Places API もそれぞれ利用申請・規約（データ保存の制限など）の確認が必要です。</li>
+        <li>自動音声の発信元番号は、受け手が不審に思わないよう、DMに記載した番号と同じ（または併記）にすることを推奨します。</li>
+        <li>料金・発行期間などは目安です。採用前に各サービスの最新の公式情報をご確認ください。</li>
+      </ul>
+    </section>
+  </main>
+  <script src="compare.js" type="module"></script>
+</body>
+</html>

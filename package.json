@@ -1,0 +1,26 @@
+{
+  "name": "bizfill",
+  "version": "0.1.0",
+  "description": "DMのQRコードから事業主がスマホで申し込める申込フロー。会社名→所在地候補、店舗電話による本人確認、申込確認、利用開始までを提供するNode.jsツール",
+  "keywords": ["japan", "onboarding", "signup", "phone-verification", "houjin-bangou", "gbizinfo", "twilio", "qr", "direct-mail", "法人番号"],
+  "license": "MIT",
+  "author": "LevelCapTech",
+  "repository": { "type": "git", "url": "git+https://github.com/LevelCapTech/bizfill.git" },
+  "homepage": "https://github.com/LevelCapTech/bizfill#readme",
+  "bugs": { "url": "https://github.com/LevelCapTech/bizfill/issues" },
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "main": "./src/index.js",
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": { "types": "./types/index.d.ts", "default": "./src/index.js" },
+    "./package.json": "./package.json"
+  },
+  "bin": { "bizfill": "bin/bizfill.js" },
+  "files": ["bin/", "src/", "public/", "templates/", "types/", "README.md", "LICENSE"],
+  "scripts": {
+    "start": "node bin/bizfill.js start --prospects templates/prospects.json",
+    "test": "node --test test/*.test.js",
+    "prepublishOnly": "npm test"
+  }
+}
